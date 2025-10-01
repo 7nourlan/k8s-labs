@@ -1,0 +1,72 @@
+# history-server.yaml  (tam düzgün versiya)
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: history-server
+  namespace: production
+  labels:
+    app: electricity-calculator
+    microservice: history-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: electricity-calculator
+      microservice: history-server
+  template:
+    metadata:
+      labels:
+        app: electricity-calculator
+        microservice: history-server
+    spec:
+      containers:
+        - name: history-server
+          image: docker.io/hajime7/history-server:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-secret
+                  key: MINIO_ROOT_USER        # Səndə bu adla var
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: minio-secret
+                  key: MINIO_ROOT_PASSWORD   # Səndə bu adla var
+            - name: MINIO_ENDPOINT
+              value: "minio.production.svc.cluster.local:9000"
+            - name: MINIO_SECURE
+              value: "false"
+            - name: BUCKET_NAME
+              value: "price-data"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: history-server
+  namespace: production
+spec:
+  type: ClusterIP
+  selector:
+    app: electricity-calculator
+    microservice: history-server
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+
